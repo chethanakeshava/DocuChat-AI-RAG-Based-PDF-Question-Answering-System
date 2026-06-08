@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>RAG Chatbot</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+ 
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f0f0f;
+      color: #e8e8e8;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+ 
+    header {
+      background: #1a1a1a;
+      border-bottom: 1px solid #2a2a2a;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+ 
+    .header-left { display: flex; align-items: center; gap: 12px; }
+ 
+    .logo {
+      width: 36px; height: 36px; background: #4f46e5;
+      border-radius: 8px; display: flex; align-items: center;
+      justify-content: center; font-size: 18px;
+    }
+ 
+    header h1 { font-size: 18px; font-weight: 600; color: #fff; }
+    header p  { font-size: 12px; color: #888; margin-top: 2px; }
+ 
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #ef4444; display: inline-block; margin-right: 6px;
+    }
+    .status-dot.ready { background: #22c55e; }
+ 
+    #status-text { font-size: 13px; color: #888; }
+ 
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+ 
+    /* Sidebar */
+    .sidebar {
+      width: 280px;
+      background: #141414;
+      border-right: 1px solid #2a2a2a;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+ 
+    .sidebar h2 {
+      font-size: 13px;
+      font-weight: 500;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+ 
+    .upload-area {
+      border: 1.5px dashed #333;
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .upload-area:hover { border-color: #4f46e5; }
+    .upload-area .icon { font-size: 28px; margin-bottom: 8px; }
+    .upload-area p { font-size: 13px; color: #888; line-height: 1.5; }
+    .upload-area strong { color: #ccc; }
+ 
+    #file-input { display: none; }
+ 
+    .upload-btn {
+      width: 100%;
+      padding: 10px;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .upload-btn:hover   { background: #4338ca; }
+    .upload-btn:disabled{ background: #333; color: #666; cursor: not-allowed; }
+ 
+    .reset-btn {
+      width: 100%;
+      padding: 9px;
+      background: transparent;
+      color: #ef4444;
+      border: 1px solid #ef4444;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .reset-btn:hover { background: #ef4444; color: #fff; }
+ 
+    #upload-status {
+      font-size: 12px;
+      color: #888;
+      padding: 8px 10px;
+      background: #1e1e1e;
+      border-radius: 6px;
+      min-height: 36px;
+      line-height: 1.5;
+    }
+    #upload-status.success { color: #22c55e; }
+    #upload-status.error   { color: #ef4444; }
+    #upload-status.loading { color: #f59e0b; }
+ 
+    .pdf-info {
+      font-size: 12px;
+      color: #666;
+      border-top: 1px solid #2a2a2a;
+      padding-top: 12px;
+    }
+    .pdf-info strong { color: #888; display: block; margin-bottom: 4px; }
+ 
+    /* Chat area */
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+ 
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+ 
+    .message {
+      display: flex;
+      gap: 12px;
+      max-width: 80%;
+      animation: fadeIn 0.2s ease;
+    }
+    .message.user  { align-self: flex-end; flex-direction: row-reverse; }
+    .message.bot   { align-self: flex-start; }
+ 
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+ 
+    .avatar {
+      width: 32px; height: 32px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; flex-shrink: 0;
+    }
+    .avatar.user { background: #4f46e5; }
+    .avatar.bot  { background: #1e1e1e; border: 1px solid #333; }
+ 
+    .bubble {
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+      max-width: 100%;
+      word-break: break-word;
+    }
+    .message.user .bubble {
+      background: #4f46e5;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .message.bot .bubble {
+      background: #1e1e1e;
+      color: #e8e8e8;
+      border: 1px solid #2a2a2a;
+      border-bottom-left-radius: 4px;
+    }
+ 
+    .source-pages {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #666;
+    }
+    .source-pages span {
+      background: #2a2a2a;
+      padding: 2px 8px;
+      border-radius: 10px;
+      margin-right: 4px;
+    }
+ 
+    .typing {
+      display: flex; gap: 4px; align-items: center; padding: 4px 0;
+    }
+    .typing span {
+      width: 6px; height: 6px; background: #666;
+      border-radius: 50%; animation: bounce 1.2s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: 0.2s; }
+    .typing span:nth-child(3) { animation-delay: 0.4s; }
+ 
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30%           { transform: translateY(-6px); }
+    }
+ 
+    .welcome {
+      text-align: center;
+      margin: auto;
+      padding: 40px 20px;
+    }
+    .welcome .big-icon { font-size: 48px; margin-bottom: 16px; }
+    .welcome h2 { font-size: 20px; color: #ccc; margin-bottom: 8px; }
+    .welcome p  { font-size: 14px; color: #666; line-height: 1.6; }
+ 
+    /* Input */
+    .input-area {
+      padding: 16px 24px;
+      background: #141414;
+      border-top: 1px solid #2a2a2a;
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+ 
+    #question-input {
+      flex: 1;
+      background: #1e1e1e;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 12px 16px;
+      color: #e8e8e8;
+      font-size: 14px;
+      resize: none;
+      outline: none;
+      font-family: inherit;
+      max-height: 120px;
+      transition: border-color 0.2s;
+    }
+    #question-input:focus { border-color: #4f46e5; }
+    #question-input::placeholder { color: #555; }
+ 
+    #send-btn {
+      width: 42px; height: 42px;
+      background: #4f46e5;
+      border: none; border-radius: 10px;
+      color: #fff; font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s;
+      flex-shrink: 0;
+    }
+    #send-btn:hover    { background: #4338ca; }
+    #send-btn:disabled { background: #333; cursor: not-allowed; }
+ 
+    ::-webkit-scrollbar       { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+  </style>
+</head>
+<body>
+ 
+<header>
+  <div class="header-left">
+    <div class="logo">🤖</div>
+    <div>
+      <h1>RAG Chatbot</h1>
+      <p>LangChain · FAISS · Gemini · FastAPI</p>
+    </div>
+  </div>
+  <div>
+    <span class="status-dot" id="status-dot"></span>
+    <span id="status-text">No PDF uploaded</span>
+  </div>
+</header>
+ 
+<div class="main">
+ 
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h2>📄 Knowledge Base</h2>
+ 
+    <div class="upload-area" onclick="document.getElementById('file-input').click()">
+      <div class="icon">📂</div>
+      <p><strong>Click to upload PDF</strong><br>Your document becomes the AI's knowledge base</p>
+    </div>
+    <input type="file" id="file-input" accept=".pdf" onchange="uploadPDF(this)"/>
+ 
+    <button class="upload-btn" id="upload-btn" disabled>Upload & Index PDF</button>
+    <div id="upload-status">Upload a PDF to get started.</div>
+ 
+    <button class="reset-btn" onclick="resetChat()">🗑 Reset & Upload New PDF</button>
+ 
+    <div class="pdf-info" id="pdf-info" style="display:none">
+      <strong>Current document:</strong>
+      <span id="pdf-name"></span>
+    </div>
+ 
+    <div class="pdf-info" style="margin-top:auto">
+      <strong>How it works:</strong>
+      1. Upload any PDF<br>
+      2. PDF is split into chunks<br>
+      3. Chunks embedded into FAISS<br>
+      4. Gemini answers using context
+    </div>
+  </div>
+ 
+  <!-- Chat -->
+  <div class="chat-area">
+    <div id="messages">
+      <div class="welcome" id="welcome-msg">
+        <div class="big-icon">💬</div>
+        <h2>Upload a PDF to start chatting</h2>
+        <p>Upload any PDF document on the left.<br>
+           Then ask questions about its content.<br>
+           Gemini will answer using only your document.</p>
+      </div>
+    </div>
+ 
+    <div class="input-area">
+      <textarea
+        id="question-input"
+        placeholder="Ask a question about your PDF..."
+        rows="1"
+        disabled
+        onkeydown="handleKey(event)"
+        oninput="autoResize(this)"
+      ></textarea>
+      <button id="send-btn" onclick="askQuestion()" disabled>➤</button>
+    </div>
+  </div>
+ 
+</div>
+ 
+<script>
+  let selectedFile = null;
+ 
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+ 
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      askQuestion();
+    }
+  }
+ 
+  document.getElementById('file-input').addEventListener('change', function() {
+    selectedFile = this.files[0];
+    if (selectedFile) {
+      document.getElementById('upload-btn').disabled = false;
+      document.getElementById('upload-status').textContent =
+        `Selected: ${selectedFile.name}`;
+      document.getElementById('upload-status').className = '';
+    }
+  });
+ 
+  document.getElementById('upload-btn').addEventListener('click', uploadPDF);
+ 
+  async function uploadPDF() {
+    if (!selectedFile) return;
+ 
+    const statusEl = document.getElementById('upload-status');
+    const btnEl    = document.getElementById('upload-btn');
+ 
+    statusEl.textContent = '⏳ Processing PDF — building FAISS index...';
+    statusEl.className   = 'loading';
+    btnEl.disabled       = true;
+ 
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+ 
+    try {
+      const res  = await fetch('/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+ 
+      if (res.ok) {
+        statusEl.textContent = '✅ ' + data.message;
+        statusEl.className   = 'success';
+ 
+        // Update UI
+        document.getElementById('status-dot').classList.add('ready');
+        document.getElementById('status-text').textContent = 'PDF indexed — ready';
+        document.getElementById('question-input').disabled = false;
+        document.getElementById('send-btn').disabled       = false;
+        document.getElementById('pdf-info').style.display  = 'block';
+        document.getElementById('pdf-name').textContent    = selectedFile.name;
+ 
+        // Remove welcome message
+        const welcome = document.getElementById('welcome-msg');
+        if (welcome) welcome.remove();
+ 
+        addMessage('bot',
+          `✅ **${selectedFile.name}** has been indexed successfully!\n\n` +
+          `I've read and embedded your document into a FAISS vector store. ` +
+          `Ask me anything about it!`
+        );
+ 
+      } else {
+        statusEl.textContent = '❌ ' + (data.detail || 'Upload failed');
+        statusEl.className   = 'error';
+        btnEl.disabled       = false;
+      }
+    } catch (err) {
+      statusEl.textContent = '❌ Network error: ' + err.message;
+      statusEl.className   = 'error';
+      btnEl.disabled       = false;
+    }
+  }
+ 
+  async function askQuestion() {
+    const input = document.getElementById('question-input');
+    const q     = input.value.trim();
+    if (!q) return;
+ 
+    addMessage('user', q);
+    input.value       = '';
+    input.style.height = 'auto';
+ 
+    const typingId = addTyping();
+ 
+    try {
+      const res  = await fetch('/ask', {
+        method : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body   : JSON.stringify({ question: q })
+      });
+      const data = await res.json();
+      removeTyping(typingId);
+ 
+      if (res.ok) {
+        addMessage('bot', data.answer, data.source_pages);
+      } else {
+        addMessage('bot', '❌ Error: ' + (data.detail || 'Something went wrong.'));
+      }
+    } catch (err) {
+      removeTyping(typingId);
+      addMessage('bot', '❌ Network error: ' + err.message);
+    }
+  }
+ 
+  async function resetChat() {
+    await fetch('/reset', { method: 'DELETE' });
+ 
+    document.getElementById('messages').innerHTML = `
+      <div class="welcome" id="welcome-msg">
+        <div class="big-icon">💬</div>
+        <h2>Upload a PDF to start chatting</h2>
+        <p>Upload any PDF document on the left.<br>
+           Then ask questions about its content.</p>
+      </div>`;
+ 
+    document.getElementById('status-dot').classList.remove('ready');
+    document.getElementById('status-text').textContent  = 'No PDF uploaded';
+    document.getElementById('question-input').disabled  = true;
+    document.getElementById('send-btn').disabled        = true;
+    document.getElementById('upload-status').textContent= 'Upload a PDF to get started.';
+    document.getElementById('upload-status').className  = '';
+    document.getElementById('pdf-info').style.display   = 'none';
+    document.getElementById('upload-btn').disabled      = true;
+    document.getElementById('file-input').value         = '';
+    selectedFile = null;
+  }
+ 
+  function addMessage(role, text, sourcePages) {
+    const msgs    = document.getElementById('messages');
+    const wrapper = document.createElement('div');
+    wrapper.className = `message ${role}`;
+ 
+    const avatar  = document.createElement('div');
+    avatar.className = `avatar ${role}`;
+    avatar.textContent = role === 'user' ? '👤' : '🤖';
+ 
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = text;
+ 
+    if (sourcePages && sourcePages.length > 0) {
+      const src = document.createElement('div');
+      src.className   = 'source-pages';
+      src.innerHTML   = '📄 Sources: ' +
+        sourcePages.map(p => `<span>Page ${p}</span>`).join('');
+      bubble.appendChild(src);
+    }
+ 
+    wrapper.appendChild(avatar);
+    wrapper.appendChild(bubble);
+    msgs.appendChild(wrapper);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+ 
+  function addTyping() {
+    const msgs    = document.getElementById('messages');
+    const wrapper = document.createElement('div');
+    const id      = 'typing-' + Date.now();
+    wrapper.id    = id;
+    wrapper.className = 'message bot';
+    wrapper.innerHTML = `
+      <div class="avatar bot">🤖</div>
+      <div class="bubble">
+        <div class="typing">
+          <span></span><span></span><span></span>
+        </div>
+      </div>`;
+    msgs.appendChild(wrapper);
+    msgs.scrollTop = msgs.scrollHeight;
+    return id;
+  }
+ 
+  function removeTyping(id) {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  }
+</script>
+</body>
+</html>
